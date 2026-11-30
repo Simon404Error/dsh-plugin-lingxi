@@ -12,11 +12,11 @@
 
 ## 它提供什么
 
-| provider | 模型 | 工具调用 | 需要客户端 | 定位 |
-| --- | --- | --- | --- | --- |
-| **`lingxi-http`** | **14 个真实模型** | ✅ **原生 `tool_calls`** | ❌ 不需要 | **默认，推荐** |
-| `lingxi-rpc` | 同一批 14 个 | ⚠️ 提示词模拟 | ✅ 需要 | 备用通道 |
-| `lingxi` | 1 个（`model-s`） | ❌ 上游已砍 | ❌ 不需要 | 免费兜底，仅对话 |
+| provider | 模型 | 工具调用 | 看图 | 需要客户端 | 定位 |
+| --- | --- | --- | --- | --- | --- |
+| **`lingxi-http`** | **14 个真实模型** | ✅ **原生 `tool_calls`** | ✅ | ❌ 不需要 | **默认，推荐** |
+| `lingxi-rpc` | 同一批 14 个 | ⚠️ 提示词模拟 | ✅ | ✅ 需要 | 备用通道 |
+| `lingxi` | 1 个（`model-s`） | ❌ 上游已砍 | ❌ | ❌ 不需要 | 免费兜底，仅对话 |
 
 三条通道的开关都在**插件设置卡片顶部**，带实时状态（运行中 / 未就绪 / 已关闭）。
 
@@ -102,12 +102,62 @@ powershell -ExecutionPolicy Bypass -File .\refresh-lingxi-cred.ps1
 
 ---
 
+## 图片输入
+
+**两条通道都支持看图**，但机制不同：
+
+| | `lingxi-http` | `lingxi-rpc` |
+|---|---|---|
+| 支持 | 是 | 是 |
+| 机制 | 图片作为 `image_url` 分段直发 chat 端点 | 给模型**本地文件路径**，它自己调 `view_image` |
+| 需要客户端 | 不需要 | 需要 |
+| 依赖 DSH 附件服务 | 需要（`attachments`） | 不需要 |
+
+> 如果你的宿主 profile 没有 `attachments` 服务（headless 之类），HTTP 通道的模型
+> 就只声明文本输入，图会被换成占位符 —— 这是 DSH 的降级行为，不是崩溃。
+
+### 实测能力（2026-11-30）
+
+都是「文件名无线索 + 无法靠像素统计猜到」的图：
+
+| 图 | 通道 | 结果 |
+|---|---|---|
+| 白底蓝环 96×96 | RPC | `"蓝色的圆环（空心圆）…外径约 86 像素，内孔直径约 46 像素"` |
+| 白底蓝环 96×96 | HTTP | `"blue ring or circle with a white center, resembling a donut"` |
+| 黄黑条纹 80×80 | HTTP | `"黄色和黑色相间的竖条纹…通常被用作警示标志"` |
+| 黑色三角 80×80 | HTTP | `"solid black, downward-pointing triangle"` |
+| 纯绿 80×80 | HTTP | 5/5 全部正确 |
+
+图片 token 约占 **180**（`prompt_tokens` 从 32 涨到 214）。
+
+### 一个容易踩的坑：分段 content 一半能用
+
+上游对 `content` 形状的要求是**条件性的**：
+
+| 输入 | 结果 |
+|---|---|
+| `content: '纯字符串'` | 200 |
+| `content: [{type:'text'}]`（**纯文本**分段） | `400 InvalidArgument` |
+| `content: [{type:'text'}, {type:'image_url'}]` | **200，能看图** |
+
+所以归一逻辑必须是：
+
+- **没有图片** → 展平成字符串
+- **有图片** → 保持分段数组
+
+实现在 `lib/lingxi-http.js` 的 `flattenContent`，注释有完整记录。
+
+> 早期版本把这条通道判定为「不支持图片」，直接把 image 分段丢掉 —— 依据是
+> 2026-11-29 的实测（当时确实全失败）和同类项目 2026-11-10 的记录。
+> **那个结论在当时是对的，上游后来放开了。**
+
+---
+
 ## 已知限制
 
 | 限制 | 原因（实测结论） |
 | --- | --- |
 | **不能插话** | HTTP 通道没有 steer 端点（试了 4 个路径全 404）；RPC 的 `run/steer` 返回 `NoImpl`。上游根本没实现 |
-| **不支持图片输入** | 12 个模型声明 `support_multimodal: true`，但 chat 端点拒绝所有已知的图片格式；上传接口探测 9 个路径全 404，拿不到 `file_id` |
 | **`lingxi-rpc` 的工具调用不如 HTTP 稳** | 它是提示词模拟，`deepseek-v4.1-flash` / `GLM-5.4` 比较稳，`kimi-k3` 偶尔会绕过去 |
 | **协议可能随灵犀升级漂移** | 走的是未公开的内部接口，灵犀改一次就可能失效 |
 
@@ -115,24 +165,7 @@ powershell -ExecutionPolicy Bypass -File .\refresh-lingxi-cred.ps1
 > （实测：同一段 prompt 第二次请求命中 256 个）。这项能力 RPC 和 HTTP 通道都支持，
 > 之前的版本曾误标为「常为 0」。
 
-### 图片为什么不行（实测细节）
 
-值得记下来，免得后来者重复踩：
-
-| 尝试的格式 | 结果 |
-| --- | --- |
-| `content: [{type:'text'}, {type:'image_url', image_url:{url:'data:...'}}]` | `AIError: AI服务异常` |
-| `image_url` 直接传 base64 字符串（无 `data:` 前缀） | `400 InvalidArgument` |
-| `content: [{type:'image', source:{...}}]`（Anthropic 形状） | `400 InvalidArgument` |
-| `agent_input.files: [{type:'image', url:...}]` | 200，但模型回「没收到图片」 |
-| 顶层 `images: [dataUrl]` | 200，但模型回「没收到图片」 |
-
-**上传端点全部 404**：`/api/public/v1/files`、`/files/upload`、`/attachments`、
-`/api/aioffice/v1/files`、`/upload`、`/api/public/v1/agent-runtime/files` 等 9 个路径。
-
-结论：**灵犀的图片走的是客户端内部流程**（先上传拿到 `file_id`，再在
-`agent_input.file_ids` 引用），而这个上传接口没有暴露在公开路径上。要支持图片，
-得先逆向出客户端的上传链路。
 
 ---
 
