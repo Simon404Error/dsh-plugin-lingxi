@@ -1,0 +1,10 @@
+# 注册三条 provider，不改动 profile 的默认模型：
+#   lingxi-http  HTTP agent 通道（默认），14 个真实模型 + 原生 tool_calls，只要登录态
+#   lingxi-rpc   app-server RPC 备用通道，同一批模型，能看单次智点消耗，需要本机客户端
+#   lingxi       免费普通通道，模型固定 model-s，纯对话，不能调工具
+# 三者共用一个 loopback shim，由 provider 的 baseUrl 分流到不同路径前缀。
+#
+# ⚠️ id / name 必须与 package.json 的 name 一致，否则 DSH 找不到入口。
+- insert:
+    - id: dsh-plugin-lingxi
+      name: dsh-plugin-lingxi

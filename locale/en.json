@@ -1,0 +1,4 @@
+{
+  "displayName": "DSH Connect Lingxi",
+  "description": "Connect WPS Lingxi (Kingsoft AI assistant) to DeepSeek Harness. Uses the plain-HTTP agent channel by default with native tool_calls — login state only, no desktop client needed. Also ships an app-server RPC fallback channel (exposes per-run credit consumption), daily auto check-in, and per-channel toggles."
+}

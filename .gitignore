@@ -1,0 +1,34 @@
+# ── 依赖 ──
+node_modules/
+.pnpm-store/
+
+# ── 凭据与本地状态（**绝对不能提交**）──
+# 里面是 WPS 登录态，泄露等于把账号交出去
+lingxi-cred.json
+*.cred.json
+dsh-connect-lingxi.settings.json
+dsh-connect-lingxi.autocheckin.json
+
+# 本地备份（我做改动时留下的）
+*.bak
+*.bak_*
+*.old.md
+
+# ── 运行时产物 ──
+*.log
+logs/
+tmp/
+temp/
+
+# ── 编辑器 / 系统 ──
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── 测试临时文件 ──
+_lx_probe/
+*.test.local.*
