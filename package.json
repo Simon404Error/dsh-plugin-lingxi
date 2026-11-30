@@ -4,7 +4,7 @@
   "description": "把 WPS 灵犀（金山办公 AI 助手）接入 DeepSeek Harness。提供两条 provider：lingxi-rpc（驱动本机灵犀客户端的 app-server，16 个真实模型、真实 token 与智点、支持工具调用）与 lingxi（免费 HTTP 通道，固定 model-s，仅对话）。基于本机已有的 WPS 登录态，在插件内起一个 loopback shim 把灵犀私有 SSE 协议翻译成 OpenAI 兼容流，交给内置的 pi-ai provider 消费。另含每日自动签到（零 token）。",
   "version": "3.4.0",
   "license": "MIT",
-  "author": "mzhz666",
+  "author": "mzhz",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mzhz666/dsh-connect-lingxi.git"

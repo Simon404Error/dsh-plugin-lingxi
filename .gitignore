@@ -32,3 +32,6 @@ desktop.ini
 # ── 测试临时文件 ──
 _lx_probe/
 *.test.local.*
+
+# ── npm 打包产物 ──
+*.tgz
