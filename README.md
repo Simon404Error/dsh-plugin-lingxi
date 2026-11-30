@@ -104,13 +104,35 @@ powershell -ExecutionPolicy Bypass -File .\refresh-lingxi-cred.ps1
 
 ## 已知限制
 
-| 限制 | 原因 |
+| 限制 | 原因（实测结论） |
 | --- | --- |
-| **不能插话** | 灵犀单次输出是一个连续 step，DSH 的插话要等 step 边界 |
-| **不支持图片输入** | 上游没有稳定的图片通道；声明了只会让每个请求都失败 |
-| **缓存 token 常为 0** | 上游确实会返回 `cached_tokens`，但多数请求是 0 |
+| **不能插话** | HTTP 通道没有 steer 端点（试了 4 个路径全 404）；RPC 的 `run/steer` 返回 `NoImpl`。上游根本没实现 |
+| **不支持图片输入** | 12 个模型声明 `support_multimodal: true`，但 chat 端点拒绝所有已知的图片格式；上传接口探测 9 个路径全 404，拿不到 `file_id` |
 | **`lingxi-rpc` 的工具调用不如 HTTP 稳** | 它是提示词模拟，`deepseek-v4.1-flash` / `GLM-5.4` 比较稳，`kimi-k3` 偶尔会绕过去 |
 | **协议可能随灵犀升级漂移** | 走的是未公开的内部接口，灵犀改一次就可能失效 |
+
+> **缓存 token 是正常的。** 上游返回真实的 `cached_tokens`，命中时能看到具体数字
+> （实测：同一段 prompt 第二次请求命中 256 个）。这项能力 RPC 和 HTTP 通道都支持，
+> 之前的版本曾误标为「常为 0」。
+
+### 图片为什么不行（实测细节）
+
+值得记下来，免得后来者重复踩：
+
+| 尝试的格式 | 结果 |
+| --- | --- |
+| `content: [{type:'text'}, {type:'image_url', image_url:{url:'data:...'}}]` | `AIError: AI服务异常` |
+| `image_url` 直接传 base64 字符串（无 `data:` 前缀） | `400 InvalidArgument` |
+| `content: [{type:'image', source:{...}}]`（Anthropic 形状） | `400 InvalidArgument` |
+| `agent_input.files: [{type:'image', url:...}]` | 200，但模型回「没收到图片」 |
+| 顶层 `images: [dataUrl]` | 200，但模型回「没收到图片」 |
+
+**上传端点全部 404**：`/api/public/v1/files`、`/files/upload`、`/attachments`、
+`/api/aioffice/v1/files`、`/upload`、`/api/public/v1/agent-runtime/files` 等 9 个路径。
+
+结论：**灵犀的图片走的是客户端内部流程**（先上传拿到 `file_id`，再在
+`agent_input.file_ids` 引用），而这个上传接口没有暴露在公开路径上。要支持图片，
+得先逆向出客户端的上传链路。
 
 ---
 
