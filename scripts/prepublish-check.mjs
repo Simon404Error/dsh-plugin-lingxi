@@ -129,7 +129,7 @@ if (pathHits === 0) ok('没有硬编码个人路径')
 console.log('\n[4/4] 元信息')
 
 if (!pkg.repository?.url) fail('缺少 repository.url')
-else if (!pkg.repository.url.includes('MZHZ')) fail('repository.url 指向的不是本仓库')
+else if (!pkg.repository.url.includes('mzhz666')) fail('repository.url 指向的不是本仓库')
 else ok('repository: ' + pkg.repository.url)
 
 if (!pkg.author) fail('缺少 author')

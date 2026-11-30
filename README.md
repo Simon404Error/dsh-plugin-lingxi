@@ -35,7 +35,7 @@
 dsh plugin --profile desktop add dsh-plugin-lingxi
 
 # 或者直接从 GitHub 装（不需要 npm 上有包）
-dsh plugin --profile desktop add github:MZHZ/dsh-connect-lingxi
+dsh plugin --profile desktop add github:mzhz666/dsh-connect-lingxi
 ```
 
 两条命令装出来的东西**完全一样** —— `package.json` 的 `name` 都是 `dsh-plugin-lingxi`，
@@ -52,7 +52,7 @@ pnpm add dsh-plugin-lingxi
 或者从源码拷（改代码调试时用）：
 
 ```powershell
-git clone https://github.com/MZHZ/dsh-connect-lingxi.git `
+git clone https://github.com/mzhz666/dsh-connect-lingxi.git `
   "$env:USERPROFILE\.dsh\plugins\dsh-plugin-lingxi"
 
 $src = "$env:USERPROFILE\.dsh\plugins\dsh-plugin-lingxi"
