@@ -1,0 +1,28 @@
+# 统一换行符，避免跨平台 diff 噪音
+#
+# 背景（2026-12-01）：README.md / docs/TROUBLESHOOTING.md / lib/index.js
+# 都出现了混合换行符（CRLF 和 LF 混在一起），导致同一个内容差异不大的改动
+# 在 GitHub 上显示成「+271 -237」这种整文件重写。
+#
+# 本仓库在 Windows 上开发，core.autocrlf=true 会把工作区转成 CRLF，
+# 但手工用 node 脚本写文件时又是 LF，混在一起就乱了。
+#
+# 规则：git 内部一律存 LF，checkout 时按平台转换。
+
+* text=auto eol=lf
+
+# 明确指定文本类型，避免 git 猜错
+*.md      text eol=lf
+*.js      text eol=lf
+*.mjs     text eol=lf
+*.json    text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.ps1     text eol=lf
+*.txt     text eol=lf
+
+# 二进制文件不要碰
+*.png     binary
+*.ico     binary
+*.jpg     binary
+*.gif     binary
