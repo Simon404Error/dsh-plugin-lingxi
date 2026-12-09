@@ -114,15 +114,50 @@ if ($LASTEXITCODE -ne 0) { throw "解密失败: $json" }
 $c = $json | ConvertFrom-Json
 
 # 5. 落盘
+#
+# ⚠️ 多账号（2026-12-09）：这里**不能直接覆盖**整个文件。
+# 凭据文件现在是 { version:2, activeId, accounts:[…] } 结构，直接写单份凭据
+# 会把用户已有的其它账号全部冲掉。所以先读旧文件、把本 uid 的记录合并进去
+# 再写回；读不懂的旧文件（或不存在）就当作空存储，退化成「只有这一个号」。
 $cred = [ordered]@{
   kso_sid     = $c.kso_sid
   wps_sid     = $c.wps_sid
   uid         = $c.uid
   captured_at = (Get-Date -Format 'yyyy-MM-ddTHH:mm:sszzz')
+  source      = 'refresh-script'
 }
-$cred | ConvertTo-Json | Set-Content -Path $CredPath -Encoding UTF8
 
-Write-Host "已写入 $CredPath"
+$accounts = @()
+$activeId = $null
+if (Test-Path $CredPath) {
+  try {
+    $old = Get-Content -Path $CredPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($old.PSObject.Properties.Name -contains 'accounts' -and $old.accounts) {
+      # 已是 v2：保留其它账号，只替换同 uid 的那条
+      $prev = @($old.accounts | Where-Object { [string]$_.uid -eq [string]$cred.uid })
+      if ($prev.Count -gt 0 -and $prev[0].nickname) { $cred['nickname'] = $prev[0].nickname }
+      $accounts = @($old.accounts | Where-Object { [string]$_.uid -ne [string]$cred.uid })
+      $activeId = $old.activeId
+    } elseif ($old.kso_sid -and $old.wps_sid -and $old.uid) {
+      # 老格式单份凭据：先把它收进来，避免升级时丢掉原账号
+      if ([string]$old.uid -eq [string]$cred.uid -and $old.nickname) { $cred['nickname'] = $old.nickname }
+      $accounts = @($old | Where-Object { [string]$_.uid -ne [string]$cred.uid })
+    }
+  } catch {
+    Write-Host "旧凭据文件读不懂，按新建处理（原文件里的其它账号会丢失）" -ForegroundColor Yellow
+    $accounts = @()
+  }
+}
+$accounts = @($accounts) + @($cred)
+$doc = [ordered]@{
+  version  = 2
+  activeId = if ($activeId) { $activeId } else { [string]$cred.uid }
+  accounts = $accounts
+}
+$json = $doc | ConvertTo-Json -Depth 6
+[System.IO.File]::WriteAllText($CredPath, $json, (New-Object Text.UTF8Encoding($false)))
+
+Write-Host "已写入 $CredPath（当前共 $(@($accounts).Count) 个账号）"
 Write-Host "  uid     = $($cred.uid)"
 Write-Host "  kso_sid = $($cred.kso_sid.Substring(0,24))…  (len $($cred.kso_sid.Length))"
 Write-Host ''
