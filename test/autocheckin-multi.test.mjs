@@ -17,7 +17,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /**
  * 从 index.js 里抠出 `dayRecordOf` / `setDayRecord` 两个纯函数来测。
@@ -28,7 +29,10 @@ import { join } from 'node:path'
  * **同一份源码**，不是抄一份副本（抄副本会漂移）。
  */
 function loadHelpers() {
-  const src = readFileSync(join(process.cwd(), 'lib/index.js'), 'utf8')
+  // 用模块自身的位置拼路径，而不是 process.cwd() —— 后者要求必须在仓库根目录跑，
+  // 从别处 `node --test <绝对路径>` 就会找不到源码。
+  const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+  const src = readFileSync(join(repoRoot, 'lib/index.js'), 'utf8')
 
   const pick = (name) => {
     const start = src.indexOf(`function ${name}(`)
